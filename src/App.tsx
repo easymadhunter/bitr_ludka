@@ -49,8 +49,17 @@ export default function App() {
     setLoading(true);
     setError('');
     try {
+      // Сначала устанавливаем webhook URL на сервере-прокси
       const url = webhookUrl.endsWith('/') ? webhookUrl.slice(0, -1) : webhookUrl;
-      const response = await fetch(`${url}/user.json`);
+      const setupRes = await fetch('/api/set-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      if (!setupRes.ok) throw new Error('Ошибка установки вебхука');
+
+      // Теперь запрашиваем пользователей через прокси
+      const response = await fetch('/api/bitrix/user.json');
       if (!response.ok) throw new Error('Ошибка подключения. Проверьте URL вебхука.');
       const data = await response.json();
       if (data.result) {
@@ -73,13 +82,12 @@ export default function App() {
     setLoading(true);
     setError('');
     try {
-      const url = webhookUrl.endsWith('/') ? webhookUrl.slice(0, -1) : webhookUrl;
       const filter = {
         '>CREATED_DATE': dateFrom,
         '<CREATED_DATE': dateTo,
         RESPONSIBLE_ID: selectedUser?.ID
       };
-      const response = await fetch(`${url}/tasks.task.list.json`, {
+      const response = await fetch('/api/bitrix/tasks.task.list.json', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -831,8 +839,7 @@ function UpgraderGame({ tasks, users, selectedUser, webhookUrl }: any) {
     setOpponent(user);
     setLoadingOpp(true);
     try {
-      const url = webhookUrl.endsWith('/') ? webhookUrl.slice(0, -1) : webhookUrl;
-      const response = await fetch(`${url}/tasks.task.list.json`, {
+      const response = await fetch('/api/bitrix/tasks.task.list.json', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
