@@ -26,14 +26,14 @@ app.post('/api/set-webhook', (req, res) => {
   res.json({ success: true, url: currentWebhookUrl });
 });
 
-// Прокси для всех запросов к Битрикс24
-app.all('/api/bitrix/*', (req, res) => {
+// Прокси middleware для /api/bitrix
+app.use('/api/bitrix', (req, res) => {
   if (!currentWebhookUrl) {
     return res.status(400).json({ error: 'Webhook URL not set. Call /api/set-webhook first.' });
   }
 
-  // Извлекаем путь после /api/bitrix
-  const apiPath = req.path.replace('/api/bitrix', '');
+  // req.url содержит путь после /api/bitrix
+  const apiPath = req.url || '/';
   const targetUrl = `${currentWebhookUrl}${apiPath}`;
   
   console.log(`🔄 Proxy: ${req.method} ${targetUrl}`);
@@ -48,15 +48,9 @@ app.all('/api/bitrix/*', (req, res) => {
     path: urlObj.pathname + urlObj.search,
     method: req.method,
     headers: {
-      ...req.headers,
       host: urlObj.hostname,
     },
   };
-
-  // Удаляем заголовки, которые могут вызвать проблемы
-  delete options.headers['origin'];
-  delete options.headers['referer'];
-  delete options.headers['connection'];
 
   const proxyReq = transport.request(options, (proxyRes) => {
     res.writeHead(proxyRes.statusCode || 500, {
@@ -85,8 +79,8 @@ app.all('/api/bitrix/*', (req, res) => {
 // Раздаём статику из dist
 app.use(express.static(path.join(__dirname, 'dist')));
 
-// Все остальные запросы -> index.html (SPA)
-app.get('*', (req, res) => {
+// SPA fallback - все остальные запросы -> index.html
+app.use((req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 
